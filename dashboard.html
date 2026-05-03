@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Dashboard Interactivo</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 24px;
+    }
+    h1 { font-size: 28px; margin-bottom: 4px; }
+    .subtitle { color: #64748b; margin-bottom: 24px; }
+    .filters {
+      display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap;
+      background: white; padding: 16px; border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    }
+    .filters select, .filters button {
+      padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 8px;
+      background: white; font-size: 14px; cursor: pointer;
+    }
+    .filters button { background: #4f46e5; color: white; border-color: #4f46e5; }
+    .filters button:hover { background: #4338ca; }
+    .grid {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 16px; margin-bottom: 24px;
+    }
+    .card {
+      background: white; padding: 20px; border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
+      border-left: 4px solid var(--c);
+    }
+    .card .label { font-size: 13px; color: #64748b; text-transform: uppercase; letter-spacing: .5px; }
+    .card .value { font-size: 28px; font-weight: 700; margin-top: 8px; }
+    .card .delta { font-size: 12px; margin-top: 6px; }
+    .delta.up { color: #16a34a; }
+    .delta.down { color: #dc2626; }
+    .panels { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+    .panel {
+      background: white; padding: 24px; border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    }
+    .panel h2 { font-size: 16px; margin-bottom: 16px; }
+    .bar-row { display: flex; align-items: center; margin-bottom: 12px; gap: 12px; }
+    .bar-row .name { width: 100px; font-size: 14px; }
+    .bar-row .bar-bg {
+      flex: 1; background: #e2e8f0; height: 24px; border-radius: 6px; overflow: hidden;
+    }
+    .bar-row .bar { height: 100%; border-radius: 6px; transition: width .4s; }
+    .bar-row .amount { width: 80px; text-align: right; font-weight: 600; font-size: 14px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
+    th { color: #64748b; font-weight: 500; font-size: 12px; text-transform: uppercase; }
+    tr:hover td { background: #f8fafc; }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: repeat(2, 1fr); }
+      .panels { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useMemo } = React;
+
+    // ===== DATA FICTICIA =====
+    const CATEGORIAS = ['Electrónica', 'Ropa', 'Hogar', 'Deportes'];
+    const REGIONES = ['Norte', 'Sur', 'Este', 'Oeste'];
+    const COLORES = ['#4f46e5', '#0891b2', '#16a34a', '#ea580c'];
+
+    const ventasMock = Array.from({ length: 60 }, (_, i) => {
+      const fecha = new Date(2026, 3, (i % 30) + 1);
+      return {
+        id: i + 1,
+        fecha: fecha.toISOString().slice(0, 10),
+        cliente: `Cliente ${String.fromCharCode(65 + (i % 26))}${i + 100}`,
+        categoria: CATEGORIAS[i % 4],
+        region: REGIONES[Math.floor(i / 4) % 4],
+        monto: Math.floor(Math.random() * 4500) + 500,
+      };
+    });
+
+    // ===== APP =====
+    function App() {
+      const [filtros, setFiltros] = useState({ categoria: '', region: '' });
+
+      const filtradas = useMemo(() => {
+        return ventasMock.filter(v =>
+          (!filtros.categoria || v.categoria === filtros.categoria) &&
+          (!filtros.region || v.region === filtros.region)
+        );
+      }, [filtros]);
+
+      const total = filtradas.reduce((s, v) => s + v.monto, 0);
+      const promedio = filtradas.length ? Math.round(total / filtradas.length) : 0;
+      const max = filtradas.length ? Math.max(...filtradas.map(v => v.monto)) : 0;
+
+      const porCategoria = CATEGORIAS.map(c => ({
+        nombre: c,
+        total: filtradas.filter(v => v.categoria === c).reduce((s, v) => s + v.monto, 0),
+      }));
+      const maxCat = Math.max(...porCategoria.map(p => p.total), 1);
+
+      const topClientes = [...filtradas]
+        .sort((a, b) => b.monto - a.monto)
+        .slice(0, 5);
+
+      return (
+        <div>
+          <h1>📊 Dashboard de Ventas</h1>
+          <p className="subtitle">Datos del mes — abril 2026 (ficticios)</p>
+
+          <div className="filters">
+            <select
+              value={filtros.categoria}
+              onChange={e => setFiltros({ ...filtros, categoria: e.target.value })}
+            >
+              <option value="">Todas las categorías</option>
+              {CATEGORIAS.map(c => <option key={c}>{c}</option>)}
+            </select>
+            <select
+              value={filtros.region}
+              onChange={e => setFiltros({ ...filtros, region: e.target.value })}
+            >
+              <option value="">Todas las regiones</option>
+              {REGIONES.map(r => <option key={r}>{r}</option>)}
+            </select>
+            <button onClick={() => setFiltros({ categoria: '', region: '' })}>
+              Limpiar filtros
+            </button>
+          </div>
+
+          <div className="grid">
+            <Card label="Ventas totales" value={`$${total.toLocaleString()}`} delta="+12.4%" up color="#4f46e5" />
+            <Card label="Ticket promedio" value={`$${promedio.toLocaleString()}`} delta="+3.1%" up color="#0891b2" />
+            <Card label="Venta máxima" value={`$${max.toLocaleString()}`} delta="-1.2%" color="#16a34a" />
+            <Card label="Transacciones" value={filtradas.length} delta="+8.0%" up color="#ea580c" />
+          </div>
+
+          <div className="panels">
+            <div className="panel">
+              <h2>Ventas por categoría</h2>
+              {porCategoria.map((p, i) => (
+                <div key={p.nombre} className="bar-row">
+                  <div className="name">{p.nombre}</div>
+                  <div className="bar-bg">
+                    <div
+                      className="bar"
+                      style={{
+                        width: `${(p.total / maxCat) * 100}%`,
+                        background: COLORES[i],
+                      }}
+                    />
+                  </div>
+                  <div className="amount">${p.total.toLocaleString()}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="panel">
+              <h2>Top 5 ventas</h2>
+              <table>
+                <thead>
+                  <tr><th>Cliente</th><th>Categoría</th><th style={{textAlign:'right'}}>Monto</th></tr>
+                </thead>
+                <tbody>
+                  {topClientes.map(v => (
+                    <tr key={v.id}>
+                      <td>{v.cliente}</td>
+                      <td>{v.categoria}</td>
+                      <td style={{textAlign:'right', fontWeight: 600}}>${v.monto.toLocaleString()}</td>
+                    </tr>
+                  ))}
+                  {topClientes.length === 0 && (
+                    <tr><td colSpan="3" style={{textAlign:'center', color:'#94a3b8'}}>Sin resultados</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function Card({ label, value, delta, up, color }) {
+      return (
+        <div className="card" style={{ '--c': color }}>
+          <div className="label">{label}</div>
+          <div className="value">{value}</div>
+          <div className={`delta ${up ? 'up' : 'down'}`}>
+            {up ? '▲' : '▼'} {delta} vs. mes anterior
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
